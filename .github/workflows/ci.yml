@@ -89,9 +89,11 @@ jobs:
           [[ "$image_id" =~ ^sha256:[a-f0-9]{64}$ ]]
           echo "AGENTFORGE_TEST_IMAGE=$image_id" >> "$GITHUB_ENV"
           cp "$RUNNER_TEMP/image-id" artifacts/image-id.txt
-      - name: Real integrations with no skips
+      - name: Offline integrations with no skips
         run: |
-          python -m pytest tests/integration -ra --junitxml=artifacts/integration.xml
+          python -m pytest tests/integration -ra --junitxml=artifacts/integration.xml \
+            --ignore=tests/integration/test_live_dashboard_integration.py \
+            --ignore=tests/integration/test_openai_provider_integration.py
           python - <<'PY'
           import xml.etree.ElementTree as ET
           cases = ET.parse('artifacts/integration.xml').findall('.//testcase')
@@ -154,7 +156,9 @@ jobs:
       - name: Audit installed dependencies without automatic fixes
         run: |
           mkdir -p artifacts
-          python -m pip_audit --strict --skip-editable --format json --output artifacts/dependency-audit.json
+          # Remove only the unpublished project; pip retains its installed dependencies.
+          python -m pip uninstall --yes agentforge
+          python -m pip_audit --strict --format json --output artifacts/dependency-audit.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
