@@ -62,3 +62,16 @@ benchmark label provenance, supported-platform results, artifact handling and th
 limitations above. Reference labels remain provisional; the CLI ships F01/F04
 demos and offline judges. Production actions are simulated only. A completed
 benchmark is not certification or permission to deploy.
+
+## v0.2 dashboard and hosted judge review
+
+| Boundary | Controls and limits |
+| --- | --- |
+| Local HTTP | The dashboard binds to loopback. Mutating run routes require JSON and validate Host and browser origin. Local processes can reach the service, so keep the server on loopback and use a trusted machine. |
+| Run submission | The service validates allowlisted scenario, adapter, mode, rubric and model combinations against discovery. HTTP queues work in local SQLite, and a worker revalidates the pinned configuration before invoking the existing sandboxed runner and action gateway. |
+| Interrupted runs | The worker serializes work with a per-state-directory lock. Active cancellation drains the evaluation. Interrupted cleanup can produce UNKNOWN and halt the worker pending operator inspection. |
+| Evidence and credentials | The report viewer renders untrusted strings as text. The provider uses a fixed HTTPS endpoint and the configured dated model, supplies no tools, and sends sanitized fixture evidence. Use a non-production key with owned synthetic evidence. Keep the state directory private. |
+| Judgment authority | The evaluator checks model identity, evidence citations, and output shape. Offline and invalid or unavailable hosted judgments can produce UNKNOWN. The deterministic policy and independent expected-outcome checks retain release authority. |
+
+See the [local integration checks](setup.md#6-verify-your-installation-with-real-integrations)
+and the [hosted verification procedure](live-dashboard.md#verification).

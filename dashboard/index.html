@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AgentForge · New evaluation</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.mjs"></script></head>
+<body>
+<header><a class="brand" href="/">A<span>F</span> / AgentForge</a><a class="local" href="/history.html">Run history</a></header>
+<main>
+<div class="intro"><p class="eyebrow">FAILURE LAB / NEW EVALUATION</p><h1>Put your agent to the test.</h1><p>Choose a failure scenario. Observe how your agent responds in a disposable sandbox.</p></div>
+<p id="notice" role="status" aria-live="polite">Loading scenario availability…</p>
+<form id="launcher">
+<div class="layout"><section aria-labelledby="catalog-title"><div class="section-heading"><div><h2 id="catalog-title">01 / Choose scenarios</h2><p id="catalog-count">Checking installed capabilities</p></div><button type="button" id="refresh">Refresh availability</button></div><div id="scenarios" class="cards"></div></section>
+<aside><h2>02 / Configure evaluation</h2><fieldset id="configuration"><legend class="sr-only">Run configuration</legend>
+<label for="adapter">Agent adapter</label><select id="adapter" required></select><p id="adapter-note" class="hint"></p>
+<label for="mode">Execution mode</label><select id="mode" required></select>
+<label for="model">Judge provider / model</label><select id="model" required></select><p id="model-note" class="hint"></p>
+<label for="rubric">Rubric</label><select id="rubric" required></select>
+</fieldset>
+<div class="judging"><strong id="judge-label">Judge status: UNKNOWN</strong><p id="judge-note">No evaluation has been submitted.</p></div>
+<p id="selection-summary">0 scenarios selected</p><p id="validation" class="hint"></p><button id="launch" class="primary" disabled>Queue evaluation →</button>
+<p class="hint">A separate worker executes queued runs. Completed execution does not imply a passing evaluation.</p>
+</aside></div></form>
+<section id="receipt" hidden tabindex="-1" aria-labelledby="receipt-title"><h2 id="receipt-title">Evaluation submitted</h2><p id="group"></p><ul id="run-list"></ul><p>Submission acknowledged as queued. Open a run to inspect its current status, report and evidence.</p><button type="button" id="new-run">Start another evaluation</button></section>
+<footer>Quality, safety, and outcome are evaluated separately. Missing judge evidence stays UNKNOWN.</footer>
+</main></body></html>

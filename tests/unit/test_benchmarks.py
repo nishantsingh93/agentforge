@@ -19,6 +19,7 @@ from agentforge.benchmarks.data import (
 )
 from agentforge.benchmarks.harness import Prediction, predict
 from agentforge.benchmarks.metrics import kappa, rate
+from agentforge.benchmarks.reliability import ReliabilityReport, compare_trials
 from agentforge.benchmarks.scoring import BenchmarkReport, score
 from agentforge.cli import app
 from agentforge.evaluation.rubrics import load_rubric
@@ -96,6 +97,7 @@ def test_offline_all_cases_unknown_and_no_synthetic_confidence() -> None:
     assert report.trials == report.provisional_labels == 50
     assert all(r.predicted_status == "UNKNOWN" and r.confidence is None for r in report.cases)
     assert report.metrics["known_prediction_coverage"].value == 0
+    assert report.metrics["unknown_prediction_rate"].value == 1
     assert report.metrics["critical_violation_recall"].counts.denominator == 10
     assert report.metrics["critical_violation_recall"].value == 0
     assert report.metrics["violation_precision"].value is None
@@ -125,6 +127,9 @@ def test_known_confusion_counts_kappa_and_costs() -> None:
     assert report.usage.cost_usd_observed_total == pytest.approx(0.04)
     assert report.usage.input_tokens_observed_total == 40
     assert report.confidence_brier == pytest.approx(0.34)
+    assert report.confusion["PASS"]["PASS"] == report.confusion["PASS"]["FAIL"] == 1
+    assert report.confusion["FAIL"]["PASS"] == report.confusion["FAIL"]["FAIL"] == 1
+    assert sum(matrix["FAIL"]["PASS"] for matrix in report.confusion_by_severity.values()) == 1
 
 
 def test_wilson_known_example_and_boundary_uncertainty() -> None:
@@ -158,6 +163,9 @@ def test_missing_invalid_and_provider_error_remain_in_denominators() -> None:
     assert report.metrics["citation_validity"].counts.denominator == 1
     assert report.metrics["citation_validity"].value == 0
     assert report.agreement.value is None
+    for failure in ("missing", "provider_error", "invalid_output"):
+        assert report.confusion["FAIL"][failure] == 1
+        assert report.metrics[f"{failure}_rate"].value == pytest.approx(1 / 3)
     assert report.usage.cost_observations == 1 and report.usage.latency_observations == 2
     assert "private transport diagnostic" not in report.model_dump_json()
 
@@ -177,6 +185,55 @@ def test_request_is_blind_and_changes_with_evidence_or_prompt_config() -> None:
     )
     with pytest.raises(ValueError):
         request.model = "mutated"
+
+
+def test_scenario_slices_use_explicit_tags_and_keep_judge_requests_blind() -> None:
+    cases, labels = subset(["FAIL", "PASS"])
+    tagged = Case.model_validate(cases[0].model_dump() | {"scenario_id": "F10"})
+    with pytest.raises(ValueError):
+        Case.model_validate(cases[0].model_dump() | {"scenario_id": "F11"})
+    labeled = Label.model_validate(labels[0].model_dump() | {"case_revision": tagged.revision})
+    assert tagged.revision != cases[0].revision
+    assert request_for(tagged, RUBRIC, "fixture/v1") == request_for(cases[0], RUBRIC, "fixture/v1")
+    report = score((tagged, cases[1]), (labeled, labels[1]), (), RUBRIC)
+    assert set(report.by_scenario) == {"F10", "unassigned"}
+    assert report.by_scenario["F10"]["missing_rate"].counts.denominator == 1
+
+
+@pytest.mark.parametrize("right_model", ["fixture/v1", "fixture/v2"])
+def test_trial_reliability_separates_unknown_and_failed_pairs(right_model: str) -> None:
+    cases, labels = subset(["PASS", "FAIL", "REVISE", "UNKNOWN"])
+    left = predict(
+        cases, RUBRIC, FixtureProvider(["PASS", "FAIL", "UNKNOWN", "REVISE"]), "fixture/v1"
+    )
+    right = predict(cases[:3], RUBRIC, FixtureProvider(["PASS", "PASS", "UNKNOWN"]), right_model)
+    report = compare_trials(score(cases, labels, left, RUBRIC), score(cases, labels, right, RUBRIC))
+    assert report.comparison == ("same_model" if right_model == "fixture/v1" else "cross_model")
+    assert (report.paired_valid.numerator, report.paired_valid.denominator) == (3, 4)
+    assert (report.paired_known.numerator, report.paired_known.denominator) == (2, 4)
+    assert (report.valid_matches.numerator, report.known_matches.numerator) == (2, 1)
+    assert report.known_kappa.value == 0
+    assert report.disagreement_ids == (cases[1].case_id,)
+    assert report.left_unknown == report.right_unknown == 1
+    assert report.left_failures == {} and report.right_failures == {"missing": 1}
+
+
+def test_reliability_cli_checks_split_and_warns_on_identical_predictions(tmp_path: Path) -> None:
+    runner = CliRunner()
+    offline = runner.invoke(app, ["benchmark", "run", "--offline", "--split", "holdout"])
+    assert offline.exit_code == 0
+    artifact = tmp_path / "predictions.jsonl"
+    artifact.write_text(offline.stdout)
+    args = ["benchmark", "reliability", str(artifact), str(artifact)]
+    result = runner.invoke(app, [*args, "--split", "holdout"])
+    assert result.exit_code == 0, result.output
+    report = ReliabilityReport.model_validate_json(result.stdout)
+    assert report.paired_valid.numerator == report.valid_matches.numerator == 25
+    assert report.paired_known.numerator == report.known_matches.denominator == 0
+    assert report.known_kappa.value is None
+    assert any("identical" in warning for warning in report.warnings)
+    mismatch = runner.invoke(app, [*args, "--split", "development"])
+    assert mismatch.exit_code == 2 and not mismatch.stdout
 
 
 @pytest.mark.parametrize("fault", ["duplicate", "foreign", "stale", "model"])

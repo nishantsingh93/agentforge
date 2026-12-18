@@ -133,7 +133,12 @@ def _body(document: ReportDocument) -> str:
     return "\n".join(parts)
 
 
-def render_html(document: ReportDocument, comparison: Comparison | None = None) -> str:
+def render_html(
+    document: ReportDocument,
+    comparison: Comparison | None = None,
+    *,
+    run_record: dict[str, object] | None = None,
+) -> str:
     prefix = ""
     if comparison:
         if comparison.current != document:
@@ -150,6 +155,8 @@ def render_html(document: ReportDocument, comparison: Comparison | None = None) 
                 f"<td>{_count(counts.current)}</td><td>{_text(counts.rate_delta)}</td></tr>"
             )
         prefix += "</table>"
+    if run_record is not None:
+        prefix += "<h2>Pinned run record</h2>" + _pre(run_record)
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'

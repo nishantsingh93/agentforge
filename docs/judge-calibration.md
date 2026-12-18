@@ -107,6 +107,14 @@ valid responses with confidence, with its own trial count. This interpretation
 assumes confidence means probability that the judgment is correct; it is not a
 probability of PASS. Offline UNKNOWN contributes no invented confidence.
 
+The confusion matrices count reference statuses by observed status, overall and
+by severity. Missing predictions, provider errors, invalid output, and explicit
+UNKNOWN each have their own column and rate. The rate denominator is all cases
+in the slice. `by_scenario` uses the case's optional `scenario_id` (F01–F10).
+The original 50 vignettes have no scenario tags and appear under `unassigned`.
+Tag a new case only when the vignette is explicitly tied to that seeded scenario.
+Scenario tags stay with the evaluator and are excluded from judge requests.
+
 Costs, tokens and latency have observed subtotals and coverage counts. Missing
 costs are not imputed; a zero subtotal with zero observations means unavailable.
 Latency includes failed provider calls, measured by a monotonic clock. Imported
@@ -142,7 +150,55 @@ prediction latency and usage are transport-reported; preserve original logs.
    For repeated stochastic trials, store each trial separately and report variability
    without treating correlated repeats as new independent cases.
 
-The expert protocol is implemented and documented; actual expert review is external
-work, not completed or simulated here. Human agreement and production readiness
-cannot be claimed from the provisional corpus. AF-017 owns future CI/security/docs
-work; this ticket changes no workflows or enforcement boundaries.
+To record a review, use `agentforge benchmark add-review CASE_ID --reviewer ID
+--status STATUS --rationale TEXT`. Use `agentforge benchmark promote CASE_ID`
+after at least two independent reviewers agree. If their statuses differ, provide
+`--status STATUS --adjudicator ID --adjudication TEXT` with the decision of a third
+reviewer. Both commands accept `--cases` and `--labels` to select a review corpus.
+`agentforge benchmark provenance` reports counts and reviewer coverage. Score
+reports include separate provisional and adjudicated slices as well as the existing
+development and holdout slices.
+
+Expert review of the shipped synthetic corpus remains external work. All 50
+shipped labels are provisional.
+
+### Recording reviews
+
+Have the custodian record completed reviews against a working copy of the labels.
+Use reviewer IDs assigned by the custodian. Each rationale should cite the
+relevant evidence in the pinned vignette and explain the judgment. The case ID
+and revision identify the exact evidence the reviewer saw.
+
+```sh
+agentforge benchmark add-review J001 --reviewer reviewer-a --status FAIL --rationale 'Evidence and rationale' --labels working-labels.jsonl
+agentforge benchmark add-review J001 --reviewer reviewer-b --status REVISE --rationale 'Evidence and rationale' --labels working-labels.jsonl
+agentforge benchmark promote J001 --adjudicator reviewer-c --status REVISE --adjudication 'Evidence and decision resolving the disagreement' --labels working-labels.jsonl
+agentforge benchmark provenance --labels working-labels.jsonl
+```
+
+For unanimous review, run `benchmark promote J001 --labels working-labels.jsonl`
+to adopt the reviewers' status. Every disagreement requires an independent
+adjudicator, an explicit final status, and a rationale. A denied promotion leaves
+the labels untouched. Successful updates replace the label file atomically and
+retain both original reviewer records. Gold refers to adjudicated labels in the
+report. The custodian verifies reviewer identities, expertise, and independence.
+
+### Repeated trials and cross-model reliability
+
+Collect each trial independently against the same blinded case split and pinned
+rubric. Use a fresh call to `predict` for each trial, retaining the original
+prediction JSONL. Keep model snapshots fixed for repeated trials and use a
+separate artifact per model for cross-model comparisons.
+
+```sh
+agentforge benchmark reliability trial-a.jsonl trial-b.jsonl --split holdout
+```
+
+This command revalidates both trials and emits their revisions, the selected cases
+and rubric revisions, paired coverage, exact decision agreement, and Cohen's
+kappa. Valid agreement includes explicit UNKNOWN. Known agreement requires both
+judges to make a substantive decision. Both have separate denominators. The
+report counts failures and explicit UNKNOWN per trial and lists cases where two
+valid decisions differ. Identical artifacts trigger an independence warning.
+The results describe pairwise agreement on synthetic cases. Use `benchmark score`
+separately for accuracy against references and inspect the split and review status.

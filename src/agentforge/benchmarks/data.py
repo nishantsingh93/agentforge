@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any, Literal, Self
 
-from pydantic import model_validator
+from pydantic import Field, field_validator, model_validator
 
 from agentforge.core.artifacts import digest_bytes
 from agentforge.core.schemas import (
@@ -38,6 +38,9 @@ class Case(Versioned):
     severity: Severity
     observations: Text
     provenance: Literal["authored_synthetic"]
+    scenario_id: str | None = Field(
+        default=None, pattern=r"^F(?:0[1-9]|10)$", exclude_if=lambda value: value is None
+    )
 
     @property
     def revision(self) -> str:
@@ -48,6 +51,13 @@ class Review(Contract):
     reviewer: Identifier
     status: Status
     rationale: Text
+
+    @field_validator("rationale")
+    @classmethod
+    def substantive_rationale(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("review rationale is blank")
+        return value
 
 
 class Label(Versioned):
@@ -65,12 +75,20 @@ class Label(Versioned):
         names = [r.reviewer for r in self.reviews]
         if len(names) != len(set(names)):
             raise ValueError("duplicate reviewer")
+        has_adjudication = self.adjudicator is not None or self.adjudication is not None
+        if has_adjudication and (
+            self.review_status != "adjudicated"
+            or self.adjudicator is None
+            or self.adjudicator in names
+            or not self.adjudication
+            or not self.adjudication.strip()
+        ):
+            raise ValueError("adjudication requires an independent adjudicator and rationale")
         if self.review_status == "adjudicated":
             if len(names) < 2:
                 raise ValueError("two independent reviews required")
-            if any(r.status != self.status for r in self.reviews):
-                if not self.adjudicator or self.adjudicator in names or not self.adjudication:
-                    raise ValueError("disagreement requires independent adjudication")
+            if any(r.status != self.status for r in self.reviews) and not has_adjudication:
+                raise ValueError("disagreement requires independent adjudication")
         return self
 
 
