@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Run history · AgentForge</title>
+  <link rel="stylesheet" href="/report.css">
+  <script type="module" src="/history.mjs"></script>
+</head>
+<body>
+  <header><span class="brand">AgentForge / Evaluation lab</span><h1>Run history</h1></header>
+  <main>
+    <nav aria-label="Reports"><a href="/report.html">Open a run report</a></nav>
+    <form id="compare">
+      <div class="compare-selectors">
+        <label for="left">Baseline run<select id="left" name="left" required></select></label>
+        <label for="right">Current run<select id="right" name="right" required></select></label>
+      </div>
+      <div class="controls">
+        <button id="submit" type="submit" disabled>Compare runs</button>
+        <button id="older" type="button" disabled>Load runs</button>
+      </div>
+    </form>
+    <p id="history-status" role="status"></p>
+    <p id="compare-status" role="status"></p>
+    <div id="comparison"></div>
+  </main>
+</body>
+</html>

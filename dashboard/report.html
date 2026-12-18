@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Run evidence · AgentForge</title>
+  <link rel="stylesheet" href="/report.css">
+  <script type="module" src="/report-viewer.mjs"></script>
+</head>
+<body>
+  <header><span class="brand">AgentForge / Evaluation lab</span><h1>Run evidence</h1>
+    <p>Inspect the result, then follow the evidence.</p></header>
+  <main>
+    <nav aria-label="Reports"><a href="/history.html">Run history</a></nav>
+    <form id="lookup"><label for="run-id">Run ID</label><div class="controls">
+      <input id="run-id" name="run" required placeholder="run-…" autocomplete="off">
+      <button type="submit">Open run</button><button id="refresh" type="button" disabled>Refresh</button>
+    </div></form>
+    <p id="notice" role="status" aria-live="polite">Enter a run ID to inspect its report.</p>
+    <div id="report"></div>
+    <section aria-labelledby="trace-title"><h2 id="trace-title">Execution evidence</h2>
+      <p>Agent claims and observed tool results are shown separately. Missing evidence is UNKNOWN.</p>
+      <p id="event-notice" role="status" aria-live="polite">No run selected.</p>
+      <div id="events"></div><button id="more" type="button" disabled>Load evidence</button>
+    </section>
+  </main>
+</body>
+</html>

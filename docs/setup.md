@@ -83,11 +83,13 @@ and digest-linked evidence. Reports can be rendered after Docker is stopped.
 ```sh
 export AGENTFORGE_TEST_DOCKER_HOST="$AGENTFORGE_DOCKER_HOST"
 export AGENTFORGE_TEST_IMAGE="$AGENTFORGE_IMAGE"
-python -m pytest tests/integration -ra
+python -m pytest tests/integration -ra --ignore=tests/integration/test_live_dashboard_integration.py \
+  --ignore=tests/integration/test_openai_provider_integration.py
 ```
 
-Require zero skips when claiming real integration verification. Without explicit
-test settings Docker tests skip; with settings present but unavailable, they fail.
+This command covers Docker integrations. Record the number of skipped cases and
+verify the Docker checks ran. Both hosted tests require a separately configured
+non-production judge and explicit opt-in. [Hosted verification](live-dashboard.md#verification)
 
 ## Troubleshooting
 

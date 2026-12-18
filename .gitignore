@@ -10,10 +10,12 @@ htmlcov/
 build/
 dist/
 runs/
+/.agentforge-state/
 
 # Local development coordination and operator evidence (keep on disk).
 /AGENTS.md
 /AGENTFORGE_PROJECT_PLAN.md
+/agentforge-v02-plan.txt
 /STATUS.json
 /RESUME.md
 /docs/tickets/
@@ -22,6 +24,8 @@ runs/
 /docs/verification/
 /docs/AF-001-handoff.md
 /docs/AF-001-manifest-proposal.md
+/docs/[Aa][Ff]-2[0-9][0-9]-handoff.md
+/docs/[Aa][Ff]-2[0-9][0-9]-proposal.md
 /docs/local-sandbox-setup.md
 /scripts/verify_af*.py
 /scripts/provision_af009.py

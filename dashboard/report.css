@@ -1,0 +1,33 @@
+:root{font-family:system-ui,sans-serif;color:#172b36;background:#f4f6f5;line-height:1.55}
+*{box-sizing:border-box}body{margin:0}header{background:#153c38;color:#fff;padding:2.5rem max(1.25rem,calc((100vw - 1120px)/2))}header h1{font-size:2.4rem;margin:.5rem 0}.brand{text-transform:uppercase;letter-spacing:.12em;font-size:.8rem}main{max-width:1160px;margin:auto;padding:1.5rem}section{margin:2rem 0}h2{font-size:1.45rem}h3{text-transform:capitalize}p,dd,summary{overflow-wrap:anywhere}.controls{display:flex;gap:.65rem;flex-wrap:wrap;margin-top:.5rem}input{flex:1;min-width:220px}input,button{font:inherit;border:1px solid #70847e;border-radius:5px;padding:.65rem .9rem}button{background:#185b51;color:white;cursor:pointer}button:disabled{background:#e3e9e6;color:#53625c;cursor:default}:focus-visible{outline:3px solid #ad5b00;outline-offset:3px}.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem}.field dt{color:#52625c;font-size:.85rem}.field dd{margin:.2rem 0;font-weight:600}.judge{background:white;border:1px solid #cbd7d1;border-left:4px solid #527e73;border-radius:6px;padding:1rem 1.3rem;margin:1rem 0}.warning{background:#fff2d7;border-left:3px solid #976006;padding:.65rem}.finding{border-top:1px solid #d3ded8;margin-top:1rem}details{margin:.7rem 0;border:1px solid #cbd7d1;background:white;padding:.75rem;border-radius:5px}summary{cursor:pointer;font-weight:600}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f0f3f1;padding:1rem;font-size:.85rem}#notice{min-height:1.6rem}.citation{font-size:.9rem}@media(max-width:500px){main{padding:1rem}header{padding:1.5rem}input{min-width:0;width:100%;flex-basis:100%}.summary-grid{grid-template-columns:1fr}.judge{padding:.9rem}}
+
+.compare-selectors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.compare-selectors select {
+  display: block;
+  width: 100%;
+  margin-top: .35rem;
+  padding: .6rem;
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid #70847e;
+  border-radius: 5px;
+}
+.table-scroll { overflow-x: auto; margin: 1rem 0; }
+.table-scroll table { width: 100%; border-collapse: collapse; background: white; }
+.table-scroll caption { text-align: left; font-weight: 700; padding: .5rem 0; }
+.table-scroll th, .table-scroll td {
+  border: 1px solid #cbd7d1;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  padding: .55rem .75rem;
+}
+@media (max-width: 600px) {
+  .compare-selectors { grid-template-columns: 1fr; }
+}

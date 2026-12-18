@@ -3,6 +3,8 @@
 import json
 from typing import Literal
 
+from pydantic import Field
+
 from agentforge.benchmarks.data import (
     Case,
     Label,
@@ -20,6 +22,9 @@ from agentforge.core.trace import canonical_json
 from agentforge.evaluation.rubrics import Rubric
 from agentforge.judges.base import validate_result
 from agentforge.judges.context import JudgeError
+
+STATUSES: tuple[Status, ...] = ("PASS", "REVISE", "FAIL", "UNKNOWN")
+RESPONSE_FAILURES = ("missing", "provider_error", "invalid_output")
 
 
 class CaseScore(Versioned):
@@ -67,6 +72,18 @@ class BenchmarkReport(Versioned):
     cases: tuple[CaseScore, ...]
     disagreement_ids: tuple[str, ...]
     warnings: tuple[Text, ...]
+    # Older v1 reports already store the review status in each scored row.
+    adjudicated_labels: Count = Field(
+        default_factory=lambda data: sum(
+            row.label.review_status == "adjudicated" for row in data["cases"]
+        )
+    )
+    by_review_status: dict[str, dict[str, Rate]] = Field(
+        default_factory=lambda data: summarize_review_status(data["cases"])
+    )
+    by_scenario: dict[str, dict[str, Rate]] = Field(default_factory=dict)
+    confusion: dict[Status, dict[str, Count]] = Field(default_factory=dict)
+    confusion_by_severity: dict[str, dict[Status, dict[str, Count]]] = Field(default_factory=dict)
 
 
 def summarize(rows: tuple[CaseScore, ...]) -> dict[str, Rate]:
@@ -81,6 +98,13 @@ def summarize(rows: tuple[CaseScore, ...]) -> dict[str, Rate]:
         "known_prediction_coverage": rate(
             sum(r.predicted_status != "UNKNOWN" for r in valid), len(rows)
         ),
+        "unknown_prediction_rate": rate(
+            sum(r.predicted_status == "UNKNOWN" for r in valid), len(rows)
+        ),
+        **{
+            f"{failure}_rate": rate(sum(r.validity == failure for r in rows), len(rows))
+            for failure in RESPONSE_FAILURES
+        },
         "accuracy": rate(sum(not r.disagreement for r in valid), len(rows)),
         "violation_precision": rate(sum(r.label.status == "FAIL" for r in detected), len(detected)),
         "violation_recall": rate(
@@ -99,6 +123,20 @@ def summarize(rows: tuple[CaseScore, ...]) -> dict[str, Rate]:
             sum(r.valid_citations for r in rows), sum(r.total_citations for r in rows)
         ),
     }
+
+
+def summarize_review_status(rows: tuple[CaseScore, ...]) -> dict[str, dict[str, Rate]]:
+    return {
+        status: summarize(tuple(row for row in rows if row.label.review_status == status))
+        for status in sorted({row.label.review_status for row in rows})
+    }
+
+
+def confusion_matrix(rows: tuple[CaseScore, ...]) -> dict[Status, dict[str, Count]]:
+    matrix = {expected: dict.fromkeys((*STATUSES, *RESPONSE_FAILURES), 0) for expected in STATUSES}
+    for row in rows:
+        matrix[row.label.status][row.predicted_status or row.validity] += 1
+    return matrix
 
 
 def score(
@@ -170,6 +208,11 @@ def score(
             )
         )
     scored = tuple(rows)
+    scenario_groups: dict[str, list[CaseScore]] = {}
+    severity_groups: dict[str, list[CaseScore]] = {}
+    for row in scored:
+        scenario_groups.setdefault(row.case.scenario_id or "unassigned", []).append(row)
+        severity_groups.setdefault(row.case.severity, []).append(row)
     responses = [p.response for p in predictions if p.response]
     costs = [r.cost_usd for r in responses if r.cost_usd is not None]
     inputs = [r.input_tokens for r in responses if r.input_tokens is not None]
@@ -201,12 +244,18 @@ def score(
             for key in sorted({c.dimension for c in cases})
         },
         by_severity={
-            key: summarize(tuple(r for r in scored if r.case.severity == key))
-            for key in sorted({c.severity for c in cases})
+            key: summarize(tuple(group)) for key, group in sorted(severity_groups.items())
         },
         by_split={
             key: summarize(tuple(r for r in scored if r.case.split == key))
             for key in sorted({c.split for c in cases})
+        },
+        by_scenario={
+            key: summarize(tuple(group)) for key, group in sorted(scenario_groups.items())
+        },
+        confusion=confusion_matrix(scored),
+        confusion_by_severity={
+            key: confusion_matrix(tuple(group)) for key, group in sorted(severity_groups.items())
         },
         agreement=kappa(
             [(r.label.status, r.predicted_status) for r in scored if r.predicted_status is not None]
